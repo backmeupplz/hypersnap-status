@@ -7,11 +7,17 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    # Pushes to main and PRs by backmeupplz or radiant on linux-fast (ci-fleet: the home PC first), other PRs on Hetzner
+    runs-on: ${{ (github.event_name != 'pull_request' || contains(fromJSON('["backmeupplz","radiant"]'), github.event.pull_request.user.login)) && 'linux-fast' || 'ubuntu-24.04' }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      # The job image's Node 24 (/opt/acttoolcache) is on PATH already; setup-node would fetch the newest 24.x and
+      # copy it into an empty tool cache instead (about 3 min on the CI machines), so run it only without one
+      - id: node
+        run: node -v | grep -q '^v24\.' && echo have=1 >> "$GITHUB_OUTPUT" || true
       - uses: actions/setup-node@v6
+        if: steps.node.outputs.have != '1'
         with:
           node-version: 24
       - run: npm ci --no-audit --no-fund && npm test
